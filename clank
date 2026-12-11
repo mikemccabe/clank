@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# clank -- CLAude lauNcher Kit: start Claude Code with this launch's
+# account, model, effort, permission mode and session-only settings.
+#
+# usage: clank [options] [-- claude arguments]
+#
+#   -m MODEL        opus, sonnet, fable, haiku, or a full model name
+#   -o, -s, -f      short for -m opus, -m sonnet, -m fable
+#   -e LEVEL        effort: low, medium, high, xhigh or max
+#   -A              auto permission mode
+#   -a ACCOUNT      run on this account, whatever the model
+#   --set KEY=VAL   a setting for this session only, repeatable. Dotted
+#                   keys nest (permissions.defaultMode=plan); a value that
+#                   parses as JSON keeps its type. settings.json is untouched
+#   -N              dry run: print the environment and the command
+#   -h              this help
+#
+# Everything after -- goes to claude as it is:
+#   clank -m fable -- -n release-notes
+#   clank -- --resume 3f9c2e1a-...   (on the account that holds the session)
+
+# ---- Your setup --------------------------------------------------------------
+
+ACCOUNTS=(personal work)
+DEFAULT_MODEL=opus
+
+# Each account's config dir. Empty means Claude Code's default, ~/.claude
+# (with ~/.claude.json beside it, not inside). For that one CLAUDE_CONFIG_DIR
+# is unset, never set to ~/.claude.
+account_dir() {
+  case $1 in
+    personal) echo "" ;;
+    work)     echo "$HOME/.claude-work" ;;
+    *)        return 1 ;;
+  esac
+}
+
+# The account each model runs on.
+model_account() {
+  case $1 in
+    *opus*) echo work ;;
+    *)      echo personal ;;
+  esac
+}
+
+# Environment for one model only: set for that model and unset for the others,
+# since a launch from inside a session inherits that session's environment.
+model_env() {
+  case $1 in
+    *fable*) export CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false ;;
+    *)       unset CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION ;;
+  esac
+}
+
+# The variables the dry run (-N) shows.
+SHOW_ENV=(CLAUDE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+
+# ---- The launcher ------------------------------------------------------------
+
+die() { printf 'clank: %s\n' "$*" >&2; exit 2; }
+
+# quote WORD: WORD as it would have to be typed into a shell.
+quote() {
+  case $1 in
+    '' | *[!A-Za-z0-9_./:=@%+,-]*)
+      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+model= effort= perm= account= dry=0
+sets=() pass=()
+
+# clank's own options come first; claude's go after --.
+while [ $# -gt 0 ]; do
+  case $1 in
+    -m | -e | -a | --set) [ $# -ge 2 ] || die "$1 needs a value" ;;
+  esac
+  case $1 in
+    -m) model=$2; shift ;;
+    -o) model=opus ;;
+    -s) model=sonnet ;;
+    -f) model=fable ;;
+    -e) effort=$2; shift ;;
+    -A) perm=auto ;;
+    -a) account=$2; shift ;;
+    --set)
+      case $2 in *=*) ;; *) die "--set expects KEY=VALUE, got '$2'" ;; esac
+      sets+=("$2"); shift ;;
+    -N) dry=1 ;;
+    -h | --help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    --) shift; pass=("$@"); break ;;
+    *) die "unknown option '$1' (claude's own options go after --)" ;;
+  esac
+  shift
+done
+
+# A resume? claude restores a resumed session's model by itself, so a model is
+# passed on only for a fresh launch or when -m asks for one.
+resuming=0 resume_id= prev=
+for a in "${pass[@]}"; do
+  case $prev in -r | --resume) case $a in -*) ;; *) resume_id=$a ;; esac ;; esac
+  case $a in
+    -c | --continue | -r | --resume) resuming=1 ;;
+    --resume=*) resuming=1; resume_id=${a#--resume=} ;;
+  esac
+  prev=$a
+done
+
+# A resume by session id runs on the account whose config dir holds the
+# transcript: claude looks for it only in its own.
+transcript=
+if [ -n "$resume_id" ]; then
+  for a in "${ACCOUNTS[@]}"; do
+    d=$(account_dir "$a"); d=${d:-$HOME/.claude}
+    f=$(find "$d/projects" -mindepth 2 -maxdepth 2 -name "$resume_id.jsonl" 2>/dev/null | head -n 1)
+    [ -n "$f" ] && transcript=$f && account=${account:-$a}
+  done
+fi
+
+# The model the rules go by: -m, else the model a resumed session last used,
+# else the default.
+rule_model=$model
+if [ -z "$rule_model" ] && [ -n "$transcript" ]; then
+  rule_model=$(jq -r 'select(.type == "assistant") | .message.model // empty
+                      | select(. != "<synthetic>")' "$transcript" 2>/dev/null | tail -n 1)
+fi
+rule_model=${rule_model:-$DEFAULT_MODEL}
+
+account=${account:-$(model_account "$rule_model")}
+dir=$(account_dir "$account") || die "no account named '$account'"
+if [ -n "$dir" ]; then
+  [ -d "$dir" ] || die "$dir does not exist: set up the $account account first"
+  export CLAUDE_CONFIG_DIR=$dir
+else
+  unset CLAUDE_CONFIG_DIR
+fi
+model_env "$rule_model"
+
+args=()
+if [ -n "$model" ]; then
+  args+=(--model "$model")
+elif [ $resuming = 0 ]; then
+  args+=(--model "$DEFAULT_MODEL")
+fi
+[ -n "$effort" ] && args+=(--effort "$effort")
+[ -n "$perm" ] && args+=(--permission-mode "$perm")
+if [ ${#sets[@]} -gt 0 ]; then
+  # Every --set pair in one --settings object: one settings source, above the
+  # user and project files, for this session only.
+  json=$(printf '%s\n' "${sets[@]}" | jq -Rnc '
+    reduce inputs as $kv ({};
+      ($kv | index("=")) as $i | $kv[$i + 1:] as $v
+      | setpath($kv[:$i] | split("."); $v | try fromjson catch $v))') ||
+    die "--set needs jq"
+  args+=(--settings "$json")
+fi
+args+=("${pass[@]}")
+
+if [ $dry = 1 ]; then
+  for v in "${SHOW_ENV[@]}"; do
+    if printenv "$v" >/dev/null; then
+      printf 'export %s=%s\n' "$v" "$(quote "$(printenv "$v")")"
+    else
+      printf 'unset %s\n' "$v"
+    fi
+  done
+  line=claude
+  for a in "${args[@]}"; do line="$line $(quote "$a")"; done
+  printf '%s\n' "$line"
+  exit 0
+fi
+
+exec claude "${args[@]}"

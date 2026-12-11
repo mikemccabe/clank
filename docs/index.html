@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>clank -- a launcher for Claude Code</title>
+  <style>
+@font-face{font-family:"Latin Modern"; src:url(fonts/LM-regular.woff2) format("woff2"); font-weight:400; font-style:normal; font-display:swap}
+@font-face{font-family:"Latin Modern"; src:url(fonts/LM-italic.woff2) format("woff2"); font-weight:400; font-style:italic; font-display:swap}
+@font-face{font-family:"Latin Modern"; src:url(fonts/LM-bold.woff2) format("woff2"); font-weight:700; font-style:normal; font-display:swap}
+@font-face{font-family:"Latin Modern"; src:url(fonts/LM-bold-italic.woff2) format("woff2"); font-weight:700; font-style:italic; font-display:swap}
+/* House base for shared HTML pages (docs/html-pages.md). house.html inlines it
+   after the @font-face rules; catalog.css (catalog: true) and the page's own
+   rules (header-includes) follow. Headings are those of a generated page:
+   title h1.title, sections h1, subsections h2. */
+:root{
+  --paper:#FFFFFF; --ink:#1A1A1A; --soft:#767676; --link:#0A3D91;
+  --edge:#555555;   /* rules, borders  */
+  --gray:#ECECEC;   /* verbatim, data  */
+  --mark:#FFE89A;   /* highlight       */
+  --warn:#FBD9D2;   /* degraded, error */
+  --ok:#D8F0D8;     /* success         */
+}
+*{box-sizing:border-box}
+body{
+  margin:0 auto; max-width:52rem; padding:2rem clamp(1.1rem,4vw,2.4rem) 4rem;
+  background:var(--paper); color:var(--ink);
+  font:400 18px/1.5 "Latin Modern","CMU Serif",Georgia,serif;
+}
+h1.title{font-size:1.95rem; margin:0}
+h1{font-size:1.22rem; margin:2.2rem 0 .6rem}
+h2{font-size:1.05rem; margin:1.6rem 0 .5rem}
+header#title-block-header h1{margin-bottom:.2rem}
+.subtitle{color:var(--soft); margin-top:.4rem}
+#TOC{border:1px solid var(--edge); background:var(--gray); padding:.6rem 1rem;
+     margin:1rem 0; display:inline-block}
+#TOC ul{margin:0; padding-left:1.2rem}
+.anchor{
+  margin-left:.7rem; color:var(--soft); text-decoration:none;
+  font-weight:400; opacity:0; transition:opacity .1s;
+}
+.anchor::before{content:"#"}
+h1:hover .anchor, h2:hover .anchor, h3:hover .anchor,
+li:hover > .anchor, li:hover > p > .anchor, tr:hover .anchor,
+div:hover > p > .anchor, .anchor:focus-visible{opacity:1}
+:target, tr:target td, div:target{background:var(--mark)}
+p{margin:0 0 .8rem}
+a{color:var(--link); text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,input:focus-visible{
+  outline:2px solid var(--link); outline-offset:2px}
+td a.num{font-weight:600} /* number-as-link */
+pre{padding:.7rem .85rem; overflow-x:auto;
+    border:1px solid var(--edge); background:var(--gray)}
+code{font-family:ui-monospace,Menlo,monospace; font-size:.76em}
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #7d9029; } /* Attribute */
+code span.bn { color: #40a070; } /* BaseN */
+code span.bu { color: #008000; } /* BuiltIn */
+code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4070a0; } /* Char */
+code span.cn { color: #880000; } /* Constant */
+code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+code span.dt { color: #902000; } /* DataType */
+code span.dv { color: #40a070; } /* DecVal */
+code span.er { color: #ff0000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #40a070; } /* Float */
+code span.fu { color: #06287e; } /* Function */
+code span.im { color: #008000; font-weight: bold; } /* Import */
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+code span.op { color: #666666; } /* Operator */
+code span.ot { color: #007020; } /* Other */
+code span.pp { color: #bc7a00; } /* Preprocessor */
+code span.sc { color: #4070a0; } /* SpecialChar */
+code span.ss { color: #bb6688; } /* SpecialString */
+code span.st { color: #4070a0; } /* String */
+code span.va { color: #19177c; } /* Variable */
+code span.vs { color: #4070a0; } /* VerbatimString */
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">clank -- a launcher for Claude Code</h1>
+<p class="subtitle">CLAude lauNcher Kit: one short script for the
+account, model, effort and session settings of each Claude Code
+launch</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#try-it" id="toc-try-it">Try it</a></li>
+<li><a href="#your-setup" id="toc-your-setup">Your setup</a></li>
+<li><a href="#what-a-launch-chooses" id="toc-what-a-launch-chooses">What
+a launch chooses</a></li>
+<li><a href="#rules" id="toc-rules">Rules</a></li>
+<li><a href="#accounts" id="toc-accounts">Accounts</a></li>
+<li><a href="#settings-and-environment-for-one-session"
+id="toc-settings-and-environment-for-one-session">Settings and
+environment for one session</a></li>
+<li><a href="#resume" id="toc-resume">Resume</a></li>
+<li><a href="#design-notes" id="toc-design-notes">Design notes</a></li>
+<li><a href="#extend-it" id="toc-extend-it">Extend it</a></li>
+<li><a href="#still-awkward" id="toc-still-awkward">Still
+awkward</a></li>
+<li><a href="#built-in-now" id="toc-built-in-now">Built in now</a></li>
+<li><a href="#building-one" id="toc-building-one">Building one</a></li>
+</ul>
+</nav>
+<p>Claude Code takes a flag for almost everything, but some needs fall
+between the flags: two accounts on one machine, rules such as "Opus runs
+on the work account", a setting for one session without editing
+<code>settings.json</code>, and a resume that comes back on the right
+account. A small launcher script is the place for those choices. This
+repo has one, <code>clank</code> (<strong>CLA</strong>ude
+lau<strong>N</strong>cher <strong>K</strong>it; about 120 lines of bash,
+plus comments), the reasoning behind it, and ways to grow it.</p>
+<p>The page is written for people and for coding agents alike. To get a
+launcher of your own, you can hand it to your agent: <em>Following <a
+href="https://github.com/mikemccabe/clank">https://github.com/mikemccabe/clank</a>,
+make me a launcher for my setup.</em> <a href="#building-one">Building
+one</a> is the part it needs.</p>
+<h1 id="try-it">Try it<a href="#try-it" class="anchor"
+aria-label="Link to this section"></a></h1>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/mikemccabe/clank</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> clank</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> test.sh             <span class="co"># the dry-run tests; no Claude Code needed</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./clank</span> <span class="at">-N</span> <span class="at">-f</span>          <span class="co"># what a launch would run, without running it</span></span></code></pre></div>
+<p><code>clank</code> runs under bash 3.2 or later (macOS's own is 3.2)
+and under zsh, and needs jq and Claude Code. Put it on your
+<code>PATH</code> as it is, or under a name of your own (<a
+href="#building-one">Building one</a>, step 3). The script itself: <a
+href="https://github.com/mikemccabe/clank/blob/main/clank">https://github.com/mikemccabe/clank/blob/main/clank</a></p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span>                                <span class="co"># Opus, on the work account</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span> <span class="at">-f</span>                             <span class="co"># Fable, on the personal account</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span> <span class="at">-s</span> <span class="at">-e</span> high <span class="at">-A</span>                  <span class="co"># Sonnet, high effort, auto permission mode</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span> <span class="at">-m</span> haiku                       <span class="co"># any model, by alias or full name</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span> <span class="at">--set</span> outputStyle=Explanatory  <span class="co"># this session only; settings.json untouched</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span> <span class="at">--</span> <span class="at">--resume</span> 3f9c2e1a-...       <span class="co"># on whichever account holds that session</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="ex">clank</span> <span class="at">--</span> <span class="at">-n</span> release-notes            <span class="co"># claude&#39;s own options go after --</span></span></code></pre></div>
+<p>The dry run, <code>-N</code>, prints the environment and the
+command:</p>
+<pre><code>$ clank -N -f
+unset CLAUDE_CONFIG_DIR
+export CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false
+claude --model fable</code></pre>
+<h1 id="your-setup">Your setup<a href="#your-setup" class="anchor"
+aria-label="Link to this section"></a></h1>
+<p>Everything particular to one setup sits at the top of
+<code>clank</code>: the accounts, the default model, and the rules. The
+rest of the script follows them.</p>
+<!-- same as in clank; test.sh checks -->
+
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- Your setup --------------------------------------------------------------</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="va">ACCOUNTS</span><span class="op">=</span><span class="va">(</span>personal work<span class="va">)</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="va">DEFAULT_MODEL</span><span class="op">=</span>opus</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Each account&#39;s config dir. Empty means Claude Code&#39;s default, ~/.claude</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># (with ~/.claude.json beside it, not inside). For that one CLAUDE_CONFIG_DIR</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co"># is unset, never set to ~/.claude.</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">account_dir()</span> <span class="kw">{</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">case</span> <span class="va">$1</span> <span class="kw">in</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="ss">personal</span><span class="kw">)</span> <span class="bu">echo</span> <span class="st">&quot;&quot;</span> <span class="cf">;;</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="ss">work</span><span class="kw">)</span>     <span class="bu">echo</span> <span class="st">&quot;</span><span class="va">$HOME</span><span class="st">/.claude-work&quot;</span> <span class="cf">;;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="pp">*</span><span class="kw">)</span>        <span class="cf">return</span> <span class="dv">1</span> <span class="cf">;;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  <span class="cf">esac</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="kw">}</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co"># The account each model runs on.</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="fu">model_account()</span> <span class="kw">{</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>  <span class="cf">case</span> <span class="va">$1</span> <span class="kw">in</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="pp">*</span><span class="ss">opus</span><span class="pp">*</span><span class="kw">)</span> <span class="bu">echo</span> work <span class="cf">;;</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    <span class="pp">*</span><span class="kw">)</span>      <span class="bu">echo</span> personal <span class="cf">;;</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>  <span class="cf">esac</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="kw">}</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Environment for one model only: set for that model and unset for the others,</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="co"># since a launch from inside a session inherits that session&#39;s environment.</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="fu">model_env()</span> <span class="kw">{</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  <span class="cf">case</span> <span class="va">$1</span> <span class="kw">in</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>    <span class="pp">*</span><span class="ss">fable</span><span class="pp">*</span><span class="kw">)</span> <span class="bu">export</span> <span class="va">CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION</span><span class="op">=</span>false <span class="cf">;;</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>    <span class="pp">*</span><span class="kw">)</span>       <span class="bu">unset</span> <span class="va">CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION</span> <span class="cf">;;</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  <span class="cf">esac</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="kw">}</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="co"># The variables the dry run (-N) shows.</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="va">SHOW_ENV</span><span class="op">=</span><span class="va">(</span>CLAUDE_CONFIG_DIR CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION<span class="va">)</span></span></code></pre></div>
+<h1 id="what-a-launch-chooses">What a launch chooses<a
+href="#what-a-launch-chooses" class="anchor"
+aria-label="Link to this section"></a></h1>
+<table>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Choice</th>
+<th style="text-align: left;">In clank</th>
+<th style="text-align: left;">Becomes</th>
+<th style="text-align: left;">Note</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Account</td>
+<td style="text-align: left;"><code>-a</code>, or by rule</td>
+<td style="text-align: left;"><code>CLAUDE_CONFIG_DIR</code></td>
+<td style="text-align: left;">unset for the default account</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Model</td>
+<td style="text-align: left;"><code>-m</code>, or <code>-o</code>
+<code>-s</code> <code>-f</code></td>
+<td style="text-align: left;"><code>--model</code></td>
+<td style="text-align: left;">the rules go by it</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Effort</td>
+<td style="text-align: left;"><code>-e</code></td>
+<td style="text-align: left;"><code>--effort</code></td>
+<td style="text-align: left;">Claude Code can also keep one per
+model</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Permission mode</td>
+<td style="text-align: left;"><code>-A</code></td>
+<td style="text-align: left;"><code>--permission-mode auto</code></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Settings for one session</td>
+<td style="text-align: left;"><code>--set KEY=VALUE</code></td>
+<td style="text-align: left;">one <code>--settings</code> object</td>
+<td style="text-align: left;">never written to
+<code>settings.json</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Environment</td>
+<td style="text-align: left;">by rule</td>
+<td style="text-align: left;">exported, or unset</td>
+<td style="text-align: left;">read once, at launch</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Anything else</td>
+<td style="text-align: left;">after <code>--</code></td>
+<td style="text-align: left;">passed as it is</td>
+<td style="text-align: left;"></td>
+</tr>
+</tbody>
+</table>
+<h1 id="rules">Rules<a href="#rules" class="anchor"
+aria-label="Link to this section"></a></h1>
+<ul>
+<li><strong>Account</strong>: <code>-a</code> if given; for a resume by
+session id, the account whose config dir holds that session's
+transcript, since claude looks only in its own; otherwise the model's
+account (<code>model_account</code>).</li>
+<li><strong>The model the rules go by</strong>: <code>-m</code>; for a
+resume, the model the session last used, read from its transcript;
+otherwise <code>DEFAULT_MODEL</code>.</li>
+<li><strong><code>--model</code> is passed</strong> on a fresh launch,
+or when <code>-m</code> is given. claude restores a resumed session's
+model by itself.</li>
+<li><strong>Per-model environment</strong> is set for its model and
+unset for every other: a launch from inside a session (an agent starting
+another, a shell opened from one) inherits that session's
+environment.</li>
+<li><strong>The default account means <code>CLAUDE_CONFIG_DIR</code>
+unset.</strong> Setting it to <code>~/.claude</code> is not the same
+thing: the default account keeps its <code>.claude.json</code> at
+<code>~/.claude.json</code>, and pointing the variable at
+<code>~/.claude</code> starts a second, empty one inside it.</li>
+</ul>
+<h1 id="accounts">Accounts<a href="#accounts" class="anchor"
+aria-label="Link to this section"></a></h1>
+<p>Claude Code has no profiles. An account is a config directory: the
+login, the session history and <code>.claude.json</code> (account state,
+user-level MCP servers, per-project trust) live there, and
+<code>CLAUDE_CONFIG_DIR</code> picks one. To give a second account
+everything else -- instructions, settings, skills, plugins -- link those
+entries back to <code>~/.claude</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/.claude-work</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> f <span class="kw">in</span> CLAUDE.md settings.json keybindings.json skills commands agents <span class="dt">\</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>         output-styles plugins<span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="bu">[</span> <span class="ot">-e</span> ~/.claude/<span class="va">$f</span> <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span> <span class="fu">ln</span> <span class="at">-s</span> ~/.claude/<span class="va">$f</span> ~/.claude-work/<span class="va">$f</span><span class="kw">;</span> <span class="cf">fi</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="va">CLAUDE_CONFIG_DIR</span><span class="op">=</span>~/.claude-work <span class="ex">claude</span> auth login</span></code></pre></div>
+<p>Then check each account on its own:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="va">CLAUDE_CONFIG_DIR</span><span class="op">=</span>~/.claude-work <span class="ex">claude</span> auth status <span class="at">--text</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">unset</span> <span class="va">CLAUDE_CONFIG_DIR</span><span class="kw">;</span> <span class="ex">claude</span> auth status <span class="at">--text</span><span class="kw">)</span></span></code></pre></div>
+<p>On macOS the login goes to the Keychain, in an entry per config dir
+(per the authentication docs), so the logins stay apart there too.</p>
+<h1 id="settings-and-environment-for-one-session">Settings and
+environment for one session<a
+href="#settings-and-environment-for-one-session" class="anchor"
+aria-label="Link to this section"></a></h1>
+<ul>
+<li><code>--set</code> pairs become one <code>--settings</code> object.
+That source sits above the user and project settings files and below
+managed policy, and lasts only as long as the session. Dotted keys nest,
+and a value that parses as JSON keeps its type:
+<code>--set cleanupPeriodDays=30</code> is a number,
+<code>--set 'permissions.allow=["Bash(make:*)"]'</code> a list.</li>
+<li>Environment reaches claude two ways: exported by the launcher (read
+once at launch, and inherited by everything the session runs), or under
+<code>env</code> in settings (<code>--set env.NAME=value</code>, this
+session only). Some variables count from only one of the two; the
+environment variable reference says which.</li>
+<li>Code Mode, an experimental way of working in which Claude writes
+JavaScript that makes its tool calls, is an example: one variable,
+<code>CLAUDE_CODE_EXPERIMENTAL_CODE_MODE</code>, turned on for one
+session with
+<code>clank --set 'env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="1"'</code>,
+where an export in a shell profile or an <code>env</code> entry in the
+user <code>settings.json</code> would turn it on for every launch. The
+inner quotes keep the value a string, as <code>env</code> values are. A
+project's settings files cannot turn it on, and a <code>0</code> in any
+source keeps it off. A Code Mode session resumes only with Code Mode on,
+so its resume needs the same <code>--set</code> (the Code Mode
+docs).</li>
+<li>The output style is part of the system prompt, which Claude Code
+records at a session's first launch and reuses on every resume until the
+conversation is compacted (<code>--system-prompt-snapshot</code>). An
+<code>outputStyle</code> set on a resume does nothing until then.</li>
+<li>A variable for one machine only goes in that machine's shell setup,
+not in a <code>settings.json</code> the machines share.</li>
+</ul>
+<h1 id="resume">Resume<a href="#resume" class="anchor"
+aria-label="Link to this section"></a></h1>
+<p><code>claude --resume</code> brings back the conversation, the model
+and the permission mode. It does not bring back <code>--settings</code>,
+<code>--plugin-dir</code>, <code>--add-dir</code> or the environment
+(the sessions docs). <code>clank -- --resume &lt;id&gt;</code> adds the
+account and the per-model environment; pass anything else that launch
+had again, or record launches (<a href="#extend-it">Extend it</a>).</p>
+<p>Claude Code's own exit hint, <code>claude --resume &lt;id&gt;</code>,
+leaves out the account, so on any account but the default it finds
+nothing.</p>
+<h1 id="design-notes">Design notes<a href="#design-notes" class="anchor"
+aria-label="Link to this section"></a></h1>
+<ul>
+<li><code>clank</code>'s own options come first and claude's after
+<code>--</code>. <code>clank</code> drops the <code>--</code> itself:
+claude reads everything after a literal <code>--</code> as prompt
+text.</li>
+<li>An unknown option is an error rather than something passed along, so
+a typo never becomes a prompt or a different flag.</li>
+<li><code>clank</code> writes nothing: no settings, no state.</li>
+<li>The dry run shows exactly what would run. It is what
+<code>test.sh</code> checks, and the quickest answer to "which account
+will this use?"</li>
+<li>The help is the comment at the top of the file, so the two cannot
+disagree.</li>
+<li>It runs under bash 3.2 and zsh alike: lists are arrays, not strings
+to split (zsh does not split them); arrays are walked, never indexed
+(zsh counts from 1); no glob that may match nothing (an error in zsh);
+<code>printf</code>, not <code>echo</code>, for anything printed.</li>
+<li><code>exec claude</code>: once claude starts, the launcher is
+gone.</li>
+</ul>
+<h1 id="extend-it">Extend it<a href="#extend-it" class="anchor"
+aria-label="Link to this section"></a></h1>
+<p>Each of these is a few lines; give each its own case in
+<code>test.sh</code>.</p>
+<ul>
+<li><strong>Shortcuts.</strong> More one-letter flags like
+<code>-o</code>, <code>-s</code> and <code>-f</code> (<code>-k</code>
+for Haiku, one per effort level), and a default effort or permission
+mode, so the usual launch is a bare <code>clank</code>.</li>
+<li><strong>A home directory.</strong> <code>cd</code> to the repo you
+start sessions from, with a flag to stay put: instructions, project
+settings and session history all go by the directory.</li>
+<li><strong>Record launches and replay them.</strong> Mint the session
+id (<code>--session-id "$(uuidgen | tr A-F a-f)"</code>), append it with
+<code>clank</code>'s own arguments to a file, and add
+<code>-r ID</code>, which runs those arguments again with
+<code>-- --resume ID</code>. A resume then gets back its
+<code>--set</code> pairs, plugins and environment too.</li>
+<li><strong>Resume options on exit.</strong> Run claude without
+<code>exec</code>, then print the line that resumes it. The id changes
+on <code>/clear</code> and on a fork, so a SessionStart hook that writes
+the current id to a file the launcher names keeps it right.</li>
+<li><strong>Agents starting agents.</strong> A new terminal or tmux
+window starts with the terminal's environment, not the session's, so
+pass the account (<code>-a</code>), or let the child take its parent's
+account by finding the parent's transcript as a resume does. Pass a long
+prompt from a file, not inside a quoted window command, where the first
+apostrophe breaks it.</li>
+<li><strong>A plugin for one session.</strong>
+<code>--plugin-dir &lt;checkout&gt;</code> loads a plugin without
+installing it or touching settings.</li>
+<li><strong>Code Mode as a flag.</strong> <code>-c</code> for the
+<code>--set</code> pair in <a
+href="#settings-and-environment-for-one-session">Settings and
+environment for one session</a>, so trying it is <code>clank -c</code>;
+with recorded launches, its resumes get the flag back.</li>
+<li><strong>Gates.</strong> Refuse a combination that cannot work -- a
+mode a model does not support, a flag print mode ignores -- before
+launch, rather than let claude start without it. Code Mode, for one,
+starts only in an interactive terminal session, on Opus 5.5, Sonnet 5.5,
+Haiku 5.5 or Fable 5.2, and not with <code>--remote-control</code>.</li>
+<li><strong>Login warnings.</strong> <code>claude auth status</code>
+reports <code>loginExpiresAt</code>; warn at launch when it is
+close.</li>
+<li><strong>MCP sign-ins on every account.</strong> A loop over the
+accounts that runs <code>claude mcp login &lt;server&gt;</code> with
+each one's <code>CLAUDE_CONFIG_DIR</code>.</li>
+<li><strong>A drift check.</strong> Warn when a linked entry in an
+account dir has turned into a plain file (<a href="#still-awkward">Still
+awkward</a>).</li>
+<li><strong>Another backend.</strong> An Anthropic-compatible endpoint
+is one more account: a config dir, plus <code>ANTHROPIC_BASE_URL</code>
+and a token kept outside the repo.</li>
+</ul>
+<h1 id="still-awkward">Still awkward<a href="#still-awkward"
+class="anchor" aria-label="Link to this section"></a></h1>
+<p>What a launcher cannot fix, as of Claude Code 2.1.331:</p>
+<ul>
+<li><strong>MCP sign-ins are per account, and per machine.</strong>
+OAuth tokens live in each config dir's credential store, so each OAuth
+MCP server needs a login on every account; claude.ai connectors come
+with whichever account is signed in.
+<code>claude mcp login &lt;server&gt;</code> (<code>--no-browser</code>
+over ssh) does it from a shell, one browser trip each.</li>
+<li><strong>Logins are per account and per machine,</strong> and each
+expires on its own schedule (<code>claude auth status</code>).</li>
+<li><strong>Accounts do not see each other's sessions.</strong> Anything
+that finds running sessions -- listing them, messaging between them --
+reads only its own account's config dir.</li>
+<li><strong><code>/model</code> in a session changes only the
+model.</strong> The account and the launch environment stay as
+launched.</li>
+<li><strong>Plugin installs rewrite <code>settings.json</code></strong>
+as a plain file. Run from the second account, that replaces its link
+with a copy, and the two accounts drift apart without a word.</li>
+<li><strong>An <code>ANTHROPIC_API_KEY</code> in the
+environment</strong> reaches every account launched from that shell; the
+authentication docs give the order in which credentials win.</li>
+<li><strong>Some claude options take more than one word.</strong>
+<code>--remote-control [name]</code> takes the next word unless it
+starts with <code>-</code>, and <code>--channels</code> takes every word
+after it, so put them where nothing follows that they could
+swallow.</li>
+</ul>
+<h1 id="built-in-now">Built in now<a href="#built-in-now" class="anchor"
+aria-label="Link to this section"></a></h1>
+<p>As of Claude Code 2.1.331 (November 2026), some of what launchers
+used to do has a native form:</p>
+<ul>
+<li><code>-n NAME</code> names a session, and
+<code>claude --resume NAME</code> finds it.</li>
+<li>Effort can be kept per model:
+<code>modelSettings.&lt;model&gt;.effortLevel</code> in settings, which
+<code>/effort</code> writes for the model in use.</li>
+<li><code>ANTHROPIC_DEFAULT_MODEL</code> sets the model new sessions
+start on, and <code>ANTHROPIC_DEFAULT_OPUS_MODEL</code> and its siblings
+what each alias means.</li>
+<li><code>claude auth status</code> shows the config dir, the account
+and the login's expiry; <code>claude mcp login &lt;server&gt;</code>
+signs in to an MCP server.</li>
+</ul>
+<p>There are still no account profiles: the docs' own answer for a
+second account is an alias that sets <code>CLAUDE_CONFIG_DIR</code>.</p>
+<h1 id="building-one">Building one<a href="#building-one" class="anchor"
+aria-label="Link to this section"></a></h1>
+<p>For a person, or an agent, making a launcher for a particular
+setup:</p>
+<ol type="1">
+<li><strong>Find out the setup.</strong> The accounts and their config
+dirs (the default one is "unset"); which model runs on which account;
+any variable for one model only; the usual model, effort and permission
+mode; the shell and OS (macOS has bash 3.2 and zsh; <code>clank</code>
+runs under both); and whether resumes should replay their launch.</li>
+<li><strong>Start from <code>clank</code>.</strong> Change the block at
+the top -- <code>ACCOUNTS</code>, <code>DEFAULT_MODEL</code>,
+<code>account_dir</code>, <code>model_account</code>,
+<code>model_env</code>, <code>SHOW_ENV</code> -- and keep the rules
+there, not spread through the script.</li>
+<li><strong>Name it.</strong> Keep <code>clank</code>, or pick a short
+name of your own: one that <code>type &lt;name&gt;</code> does not find
+and that no popular package or Claude tool already uses
+(<code>cc</code>, for one, is the C compiler). Rename the file, the
+prefix of its messages and the tests to match.</li>
+<li><strong>Set up any account dir</strong> that does not exist yet (<a
+href="#accounts">Accounts</a>), and sign in to it once.</li>
+<li><strong>Change <code>test.sh</code> to match</strong>: its expected
+lines, and a case per rule. <code>sh test.sh</code> must pass.</li>
+<li><strong>Dry-run against the real dirs</strong>:
+<code>clank -N</code>, <code>clank -N -m &lt;model&gt;</code> for each
+model, and <code>clank -N -- --resume &lt;id&gt;</code> with a real
+session id from each account.</li>
+<li><strong>Do not</strong> write to <code>settings.json</code>, set
+<code>CLAUDE_CONFIG_DIR</code> to <code>~/.claude</code>, or pass the
+<code>--</code> on to claude.</li>
+<li><strong>Extend one idea at a time</strong> (<a
+href="#extend-it">Extend it</a>), each with its dry-run case.</li>
+</ol>
+<hr />
+<p>Checked on Linux with Claude Code 2.1.331; <code>test.sh</code> also
+passes on macOS 27 under its own bash 3.2 and zsh 5.9. 0BSD licensed:
+copy freely.</p>
+</body>
+</html>
