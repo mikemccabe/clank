@@ -233,10 +233,9 @@ Each of these is a few lines; give each its own case in `test.sh`.
   it.
 - **A plugin for one session.** `--plugin-dir <checkout>` loads a plugin
   without installing it or touching settings.
-- **Code Mode as a flag.** `-c` for the `--set` pair in
-  [Settings and environment for one session](#settings-and-environment-for-one-session),
-  so trying it is `clank -c`; with recorded launches, its resumes get
-  the flag back.
+- **Code Mode as a flag.** `--code-mode` for the `--set` pair in
+  [Settings and environment for one session](#settings-and-environment-for-one-session);
+  with recorded launches, its resumes get the flag back.
 - **Gates.** Refuse a combination that cannot work -- a mode a model
   does not support, a flag print mode ignores -- before launch, rather
   than let claude start without it. Code Mode, for one, starts only in
